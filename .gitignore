@@ -1,0 +1,9 @@
+/build/
+/sdkconfig
+/sdkconfig.old
+/.venv/
+/.pio/
+/.pio-core/
+/sdkconfig.esp32dev
+/tools/monitor.log
+/tools/base.log

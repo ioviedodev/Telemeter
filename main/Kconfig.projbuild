@@ -1,0 +1,3 @@
+config TELEMETER_DIAGNOSTIC
+    bool "Telemeter UART diagnostic bridge"
+    default n

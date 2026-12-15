@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Telemeter · Guía de conexiones</title>
+<style>
+*{box-sizing:border-box}body{background:#f1f4f3;color:#163338;font:16px/1.45 system-ui;margin:auto;max-width:1040px;padding:24px}
+header,nav,.line,.pin,.board{display:flex;align-items:center;justify-content:space-between;gap:8px}
+small,h2{font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#35655e}
+h1{margin:3px 0 15px;font-size:30px}button{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid #bfd0cd;border-radius:12px;padding:10px}
+nav button{flex:1}button[aria-pressed=true]{background:#105951;color:white}
+article{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;margin-top:18px}
+section{background:white;border-radius:18px;padding:18px;min-width:0}h2{margin:0 0 10px}p{margin:8px 0;font-size:14px}
+.line{width:100%;margin:6px 0;padding:8px;font-size:14px;text-align:left}
+.line:hover,.sel{background:#e0f5ef;border-color:#138171}
+.line b{min-width:49px}.line strong{text-align:right;min-width:86px}
+.wire{flex:1;text-align:center;font-size:12px}
+.wire:before{content:"";display:block;background:var(--c);border:1px solid #415156;height:6px;border-radius:6px}
+.group{margin-top:18px}.board{background:#edf1ee;padding:12px 6px;border-radius:14px;gap:0}
+.side{flex:1}.pin{height:23px;font: bold 14px monospace;justify-content:flex-end;padding:0 5px;border-radius:5px}
+.right .pin{flex-direction:row-reverse}.pin:after{content:"";width:9px;height:9px;border-radius:50%;background:var(--c,#b7c3bf);border:1px solid #84928f}
+.live{background:#233f44;color:white}.focus{outline:3px solid #ef932f}
+.chip{width:34%;height:437px;background:#19252a;border-radius:7px;color:white;display:grid;place-items:center;text-align:center;font:bold 13px monospace}
+.shield{background:#d3d7d4;color:#243236;padding:36px 0;width:90%;border-radius:5px}
+.usb{align-self:end;background:#b8c0c4;color:#152326;padding:6px 12px}
+aside{background:#fff2d7;border-left:4px solid #dc9329;padding:12px;margin-top:16px;font-size:14px}
+footer{font-size:13px;margin:16px 0}a{color:#105951}
+@media(max-width:720px){article{grid-template-columns:1fr}body{padding:12px}section{padding:12px}nav button{font-size:14px}}
+@media print{body{padding:0;background:white}nav,header button{display:none}article{grid-template-columns:1.35fr 1fr;break-inside:avoid}article+article{break-before:page}*{print-color-adjust:exact}.focus{outline:none}}
+</style>
+<header><small>Telemeter / ESP32 + LoRa</small><button onclick="window.print()">Imprimir / PDF</button></header>
+<h1>Guía de conexiones</h1>
+<nav><button onclick="show(0)">01 · Remoto blanco</button><button onclick="show(1)">02 · Base amarilla</button></nav>
+<main></main>
+<footer>Coordenadas estimadas según las fotos y el <a href="https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html">DevKitC de referencia</a>. Confirma el pinout de tu placa. Los colores de las radios son provisionales. Sigue las etiquetas de cada módulo.</footer>
+<script>
+const main=document.querySelector('main')
+const colors={Gris:'#9ba2ab',Blanco:'#fff',Negro:'#17191d',Ocre:'#b58a36',Lila:'#afa5de',Azul:'#1677e6',Verde:'#0da169',Amarillo:'#ffda24',Naranja:'#ff7025',Rojo:'#d33038'}
+function render(base){
+ const [v,g,rx,tx]=base?['J19','J6','A8','A9']:['A12','A25','J23','J22']
+ const [ground,out,input,power]=base?['Lila','Azul','Verde','Amarillo']:['Gris','Blanco','Negro','Ocre']
+ const marks={}
+ function wire(from,color,to,address,label){
+  if(!marks[address])marks[address]=[label,color]
+  return '<button class="line" data-pin="'+address+'" onclick="highlight(this)"><b>'+from+'</b><span class="wire" style="--c:'+colors[color]+'">'+color+'</span><strong>'+to+'</strong></button>'
+ }
+ const rails=base?'':'<h2>1 · Rieles izquierdos</h2><p>Con el USB desconectado, comprueba la continuidad de cada riel entre los extremos superior e inferior.</p>'+wire('A12','Rojo','+ 3,3 V',v,'3V3')+wire('A25','Negro','− GND',g,'GND')
+ const radio='<h2>'+ (base?1:2)+' · Radio RYLR998</h2><p>Filas estimadas con el USB abajo. Comprueba las etiquetas de la radio.</p><div style="display:flex;justify-content:space-around;text-align:center;background:#edf1ee;border-radius:8px;padding:6px;font-size:13px">'+
+ ['VDD','RST','RXD','TXD','GND'].map((pin,i)=>'<span><b>'+pin+'</b><br>'+(base?30-i:1+i)+'</span>').join('')+'</div>'+
+ wire('GND',ground,base?g+' · GND':'Riel −',g,'GND')+
+ wire('TXD',out,rx+' · IO16',rx,'IO16')+
+ wire('RXD',input,tx+' · IO17',tx,'IO17')+
+ '<p>RST &nbsp; · &nbsp; Deja libre el cuarto pin.</p>'+
+ wire('VDD',power,base?v+' · 3V3':'Riel +',v,'3V3')
+ const sensor=base?'':'<h2 class="group">3 · Humedad HW-103</h2>'+wire('VCC','Verde','Riel +',v)+wire('GND','Naranja','Riel −',g)+'<p>DO &nbsp; · &nbsp; Deja libre el tercer pin.</p>'+wire('AO','Amarillo','A16 · IO34','A16','IO34')
+ function side(letter){
+ return Array.from({length:19},(_,i)=>{
+ const key=letter+(base?19-i:12+i),m=marks[key]
+ return m?'<div class="pin live" data-key="'+key+'" style="--c:'+colors[m[1]]+'">'+key+' '+m[0]+'</div>':'<div class="pin"></div>'
+ }).join('')
+ }
+ return '<article><section><h2>'+(base?'Base amarilla · USB negro':'Remoto blanco · Marca azul')+'</h2>'+rails+'<div class="group">'+radio+'</div>'+sensor+
+ '<aside><b>Antes de conectar los módulos</b><br>Con el ESP32 solo, verifica unos +3,3 V entre '+v+' (punta roja) y '+g+' (negra). Desconecta el USB antes de cablear. Comprueba que VDD coincida con el quinto pin y que RST quede libre.</aside></section>'+
+ '<section><h2>ESP32 · USB hacia abajo</h2><p>'+(base?'Base · J izquierda, A derecha · 19 → 1':'Remoto · A izquierda, J derecha · 12 → 30')+'</p><div class="board"><div class="side">'+side(base?'J':'A')+'</div><div class="chip">ANTENA<div class="shield">ESP32</div>● &nbsp; ●<div class="usb">USB</div></div><div class="side right">'+side(base?'A':'J')+'</div></div><p>Toca un cable para resaltar su pin en el ESP32. En los rieles se marca el origen de la alimentación.</p></section></article>'
+}
+function highlight(btn){
+ document.querySelectorAll('.sel,.focus').forEach(el=>el.classList.remove('sel','focus'))
+ btn.classList.add('sel')
+ btn.closest('article').querySelector('[data-key="'+btn.dataset.pin+'"]').classList.add('focus')
+}
+function show(n){
+ main.innerHTML=render(n)
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===n))
+}
+show(0)
+window.onbeforeprint=()=>{main.innerHTML=render(0)+render(1)}
+window.onafterprint=()=>show(document.querySelector('nav button').getAttribute('aria-pressed')==='true'?0:1)
+</script>
+</html>

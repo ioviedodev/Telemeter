@@ -1,0 +1,6 @@
+if(CONFIG_TELEMETER_DIAGNOSTIC)
+    set(source "main.c")
+else()
+    set(source "telemetry.c" "control.c")
+endif()
+idf_component_register(SRCS ${source} INCLUDE_DIRS "." PRIV_REQUIRES driver esp_adc esp_timer bt nvs_flash)

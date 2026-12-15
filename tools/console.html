@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Telemeter · Jardín</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1100px;padding:24px;color:#163734;background:#eff4ef;font:15px/1.5 system-ui}
+header,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.row{justify-content:space-between}header{padding-bottom:18px;border-bottom:1px solid #cbdad2}
+b{font-size:20px;letter-spacing:-.6px}h1{font-size:clamp(28px,5vw,42px);letter-spacing:-1.4px;margin:0}
+small,label{color:#536f66;font-size:13px}#state{font-weight:600;color:#187252}.warn{color:#ac4a0a!important}
+section{margin:24px 0}article{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+article div{padding:18px;background:white;border:1px solid #dae5dd;border-radius:16px}
+strong{display:block;font:600 30px/1.5 system-ui;letter-spacing:-1px}em{font:14px system-ui;color:#547269}
+main{background:#112928;border-radius:18px;color:#e3f3ee;overflow:hidden}
+nav{padding:16px 20px;border-bottom:1px solid #31504d}nav b{margin-right:auto;font-size:17px}
+button,select{font:inherit;color:inherit;background:#23423e;border:1px solid #486460;padding:7px 12px;border-radius:9px;cursor:pointer}
+pre{margin:0;padding:16px 20px;height:42vh;min-height:240px;overflow:auto;font:13px/1.85 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+pre span{display:block;color:#a6c2bb}pre .rx{color:#83efbd}pre .err{color:#ffc184}
+footer{padding:12px 0;color:#526f66;font-size:13px}
+@media(max-width:700px){body{padding:14px}article{grid-template-columns:1fr 1fr;gap:8px}article div,nav,pre{padding:12px}strong{font-size:26px}section{margin:16px 0}nav{gap:6px}nav b{width:100%}}
+</style>
+<header><b>◉ &nbsp;Telemeter</b><span id="state">Conectando…</span></header>
+<section><div class="row"><h1>Jardín</h1><small id="clock"></small></div>
+<div id="age" role="status"></div>
+<article>
+<div><label>Humedad del suelo</label><strong id="pct">—</strong><small id="adc"></small></div>
+<div><label>Señal RSSI</label><strong><span id="signal">—</span> <em>dBm</em></strong><small>Última recepción</small></div>
+<div><label>Relación señal / ruido</label><strong><span id="snr">—</span> <em>dB</em></strong><small>SNR del paquete</small></div>
+<div><label>Recibidos en sesión</label><strong id="count">—</strong><small id="lost"></small></div>
+</article></section>
+<main><nav><b>Consola de la base</b><select id="filter" aria-label="Filtrar registro"><option>Todo</option><option>Telemetría</option><option>Alertas</option></select><button id="pause">Pausar</button><button id="save">Descargar</button></nav>
+<pre id="log"></pre></main>
+<footer>LoRa · Nodo 2 &nbsp; / &nbsp; Actualización cada 2 s · Hora de la base</footer>
+<script>
+const el=id=>document.getElementById(id), put=(id,v)=>el(id).textContent=v
+let lines=[],paused=false,shown=''
+function render(){
+ const mode=el('filter').selectedIndex, box=el('log')
+ const data=lines.filter(x=>mode===1?x.includes('RX #'):mode===2?/ERROR|ERR=|Sin |RESET/.test(x):!x.includes('RX T1;')).slice(-150)
+ const key=mode+data.join('\n')
+ if(key===shown)return
+ shown=key
+ const follow=box.scrollHeight-box.scrollTop-box.clientHeight<40
+ box.replaceChildren(...data.map(x=>{let s=document.createElement('span')
+ s.className=x.includes('RX #')?'rx':/ERROR|ERR=|Sin |RESET/.test(x)?'err':''
+ s.textContent=x.slice(11);return s}))
+ if(!data.length)box.textContent='Sin registros para este filtro'
+ if(follow)box.scrollTop=box.scrollHeight
+}
+el('filter').onchange=()=>{render();el('log').scrollTop=el('log').scrollHeight}
+el('pause').onclick=()=>{paused=!paused;put('pause',paused?'Reanudar':'Pausar');if(!paused)render()}
+el('save').onclick=()=>{const a=document.createElement('a');a.download='telemeter.log';a.href=URL.createObjectURL(new Blob([lines.join('\n')]));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+async function refresh(){
+ try{
+ const d=await (await fetch('/data',{signal:AbortSignal.timeout(5000)})).json()
+ lines=d.lines
+ const last=re=>lines.findLast(x=>re.test(x))
+ const sec=x=>x?Math.round((Date.parse(d.now.replace(' ','T')+'Z')-Date.parse(x.slice(0,19).replace(' ','T')+'Z'))/1000):Infinity
+ const row=last(/RX #/), live=sec(last(/READY BASE|RX #/))<20,age=sec(row)
+ const fields=Object.fromEntries((row||'').split(/ +/).map(x=>x.split('=')))
+ put('clock',d.now.slice(11)+' · Hora del PC')
+ put('state',live?'● Base conectada':'● Base sin respuesta')
+ el('state').className=live?'':'warn'
+ put('age',row?'Última lectura hace '+age+' s · Secuencia '+fields.SEQ:'Esperando la primera lectura')
+ el('age').className=age>12?'warn':''
+ put('pct',fields.PCT>=0?fields.PCT+' %':'—')
+ put('adc',row?'ADC '+fields.ADC+' · '+({SAT:'Saturado',UNCAL:'Sin calibrar',ADC_ERROR:'Error',OK:'Calibrado'}[fields.STATUS]||fields.STATUS):'Sin datos')
+ put('signal',fields.RSSI||'—');put('snr',fields.SNR||'—');put('count',row?.match(/#(\d+)/)?.[1]||'0')
+ put('lost',row?'Pérdidas detectadas por el firmware: '+fields.LOST:'Sin datos')
+ if(!paused)render()
+ }catch{put('state','● Sin conexión al servidor');el('state').className='warn';put('age','Datos sin actualizar')}
+ finally{setTimeout(refresh,2000)}
+}
+refresh()
+</script></html>
